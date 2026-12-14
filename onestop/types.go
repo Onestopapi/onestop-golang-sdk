@@ -1,5 +1,10 @@
 package onestop
 
+import (
+	"fmt"
+	"strings"
+)
+
 // AkamaiSensorCall holds the inputs for AkamaiSensor. Send Script on the
 // first call and Context, without Script, on every later call.
 type AkamaiSensorCall struct {
@@ -68,19 +73,20 @@ type DatadomeSliderCall struct {
 // CloudflareCall holds the inputs for the Cloudflare methods. Response
 // accepts a string, a JSON object or json.RawMessage.
 type CloudflareCall struct {
-	HTML          string `json:"html,omitempty"`
-	Script        string `json:"script,omitempty"`
-	ScriptURL     string `json:"scriptUrl,omitempty"`
-	Response      any    `json:"response,omitempty"`
-	Context       string `json:"context,omitempty"`
-	RayID         string `json:"rayId,omitempty"`
-	BytecodeRayID string `json:"bytecodeRayId,omitempty"`
-	IframeURL     string `json:"iframeUrl,omitempty"`
-	ImageHeight   *int   `json:"imageHeight,omitempty"`
-	ImageWidth    *int   `json:"imageWidth,omitempty"`
-	PatStatus     *int   `json:"patStatus,omitempty"`
-	Action        string `json:"action,omitempty"`
-	CData         string `json:"cData,omitempty"`
+	HTML              string `json:"html,omitempty"`
+	Script            string `json:"script,omitempty"`
+	ScriptURL         string `json:"scriptUrl,omitempty"`
+	Response          any    `json:"response,omitempty"`
+	Context           string `json:"context,omitempty"`
+	RayID             string `json:"rayId,omitempty"`
+	BytecodeRayID     string `json:"bytecodeRayId,omitempty"`
+	IframeURL         string `json:"iframeUrl,omitempty"`
+	ImageHeight       *int   `json:"imageHeight,omitempty"`
+	ImageWidth        *int   `json:"imageWidth,omitempty"`
+	ImageServerTiming string `json:"imageServerTiming,omitempty"`
+	PatStatus         *int   `json:"patStatus,omitempty"`
+	Action            string `json:"action,omitempty"`
+	CData             string `json:"cData,omitempty"`
 }
 
 // ImpervaSessionCookie is one incap_ses_* cookie of the page host, with its
@@ -138,6 +144,33 @@ type CloudflareHTTPRequest struct {
 	URL     string            `json:"url"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
+}
+
+// ContentType returns the content-type header supplied by the API.
+func (r CloudflareHTTPRequest) ContentType() string {
+	for name, value := range r.Headers {
+		if strings.EqualFold(name, "content-type") {
+			return value
+		}
+	}
+	return ""
+}
+
+// BodyBytes preserves binary payloads represented as one Latin-1 character per
+// byte in JSON. Text payloads use UTF-8.
+func (r CloudflareHTTPRequest) BodyBytes() ([]byte, error) {
+	mediaType, _, _ := strings.Cut(r.ContentType(), ";")
+	if !strings.EqualFold(strings.TrimSpace(mediaType), "application/octet-stream") {
+		return []byte(r.Body), nil
+	}
+	body := make([]byte, 0, len(r.Body))
+	for _, value := range r.Body {
+		if value > 255 {
+			return nil, fmt.Errorf("onestop: binary Cloudflare body contains non-byte character U+%04X", value)
+		}
+		body = append(body, byte(value))
+	}
+	return body, nil
 }
 
 // KasadaPScriptResponse holds values extracted from p.js; the crypto fields

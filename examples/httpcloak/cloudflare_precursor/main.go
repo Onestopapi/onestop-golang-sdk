@@ -95,7 +95,11 @@ func runChallengeLoop(hc *httpclient.Client, session onestop.Session, page *http
 		}
 		call = onestop.CloudflareCall{Context: step.Context}
 		for _, r := range step.Requests {
-			res := hc.Do(r.Method, r.URL, httpclient.Post(acceptLanguage, "text/plain;charset=UTF-8", origin, page.URL).With(r.Headers), r.Body)
+			body, err := r.BodyBytes()
+			if err != nil {
+				log.Fatal(err)
+			}
+			res := hc.Do(r.Method, r.URL, httpclient.Post(acceptLanguage, "text/plain;charset=UTF-8", origin, page.URL).With(r.Headers), string(body))
 			var reply precursorReply
 			if res.Status < 200 || res.Status > 299 || json.Unmarshal([]byte(res.Body), &reply) != nil {
 				log.Fatalf("FAIL precursor POST %d returned %d: %s", posts, res.Status, res.Body)

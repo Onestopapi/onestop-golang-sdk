@@ -91,7 +91,11 @@ func runChallengeLoop(hc *httpclient.Client, session onestop.Session, page *http
 			if r.Purpose == "form" {
 				hc.FollowRedirects(false)
 			}
-			res := hc.Do(r.Method, r.URL, httpclient.Cloudflare(r, acceptLanguage, page.URL, frameURL), r.Body)
+			body, err := r.BodyBytes()
+			if err != nil {
+				log.Fatal(err)
+			}
+			res := hc.Do(r.Method, r.URL, httpclient.Cloudflare(r, acceptLanguage, page.URL, frameURL), string(body))
 			switch r.Purpose {
 			case "challenge":
 				if res.Status != 200 {
@@ -109,6 +113,7 @@ func runChallengeLoop(hc *httpclient.Client, session onestop.Session, page *http
 					log.Fatalf("FAIL challenge image: %v", err)
 				}
 				next.ImageWidth, next.ImageHeight = onestop.Ptr(size.Width), onestop.Ptr(size.Height)
+				next.ImageServerTiming = res.Header.Get("server-timing")
 			case "pat":
 				next.PatStatus = onestop.Ptr(res.Status) // a 4xx is normal
 			case "form":
